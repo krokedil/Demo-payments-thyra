@@ -17,6 +17,7 @@ registerPaymentMethod({
   content: createElement(Content),
   edit: createElement(Content),
   canMakePayment: () => true,
+  //Claude: lade till supports för att kunna använda produkterna i checkouten
   supports: {
     features: ["products"],
   },
