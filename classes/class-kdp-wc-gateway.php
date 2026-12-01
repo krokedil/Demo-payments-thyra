@@ -196,6 +196,11 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 * @return void
 	 */
 	public function kdp_email_instructions( $order, $sent_to_admin, $plain_text = false ) {
+		// Texten är till kunden, så butikens eget mejl ska inte ha den.
+		if ( $sent_to_admin ) {
+			return;
+		}
+
 		// $order_id fanns inte här. wc_get_order() klarar både ett orderobjekt och ett ID.
 		$order = wc_get_order( $order );
 
@@ -204,12 +209,16 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 		}
 
 		if ( $order->is_paid() ) {
-			echo '<p>Tack! Din betalning är mottagen.</p>';
+			$text = 'Tack! Din betalning är mottagen.';
 		} elseif ( $order->has_status( 'on-hold' ) && 'manual' === $this->get_option( 'mode' ) ) {
-			echo '<p>Tack för din beställning! Vänligen överför summan i orderbekräftelsen till vårt konto.</p>';
+			$text = 'Tack för din beställning! Vänligen överför summan i orderbekräftelsen till vårt konto.';
 		} elseif ( $order->has_status( 'on-hold' ) ) {
-			echo '<p>Tack! Vi väntar på bekräftelse av din betalning och mejlar dig när den är klar.</p>';
+			$text = 'Tack! Vi väntar på bekräftelse av din betalning och mejlar dig när den är klar.';
+		} else {
+			return;
 		}
+
+		echo $plain_text ? esc_html( $text ) . "\n\n" : '<p>' . esc_html( $text ) . '</p>';
 	}
 
 	/**
