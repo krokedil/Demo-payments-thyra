@@ -275,10 +275,13 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 			return $this->outcome_unknown( $order, 'Ogiltig JSON: ' . substr( $raw, 0, 200 ) );
 		}
 
-		// Svaret är giltigt, agera utifrån status. JSON-värdena kontrolleras så att de är text.
-		$status    = is_string( $data['status'] ) ? $data['status'] : '';
-		$reason    = is_string( $data['reason'] ?? null ) ? $data['reason'] : 'okänd orsak';
-		$reference = sanitize_text_field( is_string( $data['transaction_id'] ?? null ) ? $data['transaction_id'] : '' ); // Sparar referens.
+		// Svaret är giltigt, agera utifrån status. Statusen måste vara text, men leverantören kan
+		// skicka orsak och referens som tal. De görs då om till text.
+		$status         = is_string( $data['status'] ) ? $data['status'] : '';
+		$reason         = $data['reason'] ?? 'okänd orsak';
+		$reason         = is_scalar( $reason ) ? (string) $reason : 'okänd orsak';
+		$transaction_id = $data['transaction_id'] ?? '';
+		$reference      = sanitize_text_field( is_scalar( $transaction_id ) ? (string) $transaction_id : '' ); // Sparar referens.
 
 		switch ( $status ) {
 			case 'approved':
