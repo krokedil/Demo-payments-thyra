@@ -96,8 +96,15 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 			return $this->outcome_error( $order, 'Delad hemlighet saknas, kan inte signera eller verifiera betalningen.' );
 		}
 
-		// Läget är manual, inline eller redirect, och manual hanteras ovan.
-		return 'inline' === $mode ? $this->process_inline( $order, $endpoint ) : $this->process_redirect( $order, $endpoint );
+		switch ( $mode ) {
+			case 'inline':
+				return $this->process_inline( $order, $endpoint );
+			case 'redirect':
+				return $this->process_redirect( $order, $endpoint );
+			default:
+				// Ett okänt läge är en felkonfiguration och ska inte tyst bli redirect.
+				return $this->outcome_error( $order, 'Okänt läge i inställningarna: ' . $this->or_missing( $mode ) );
+		}
 	}
 
 	/**
