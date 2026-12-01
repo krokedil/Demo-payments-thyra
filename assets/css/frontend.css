@@ -1,5 +1,5 @@
-/* Gör betalsättens ikoner lagom stora i kassan. */
-.wc_payment_method label img {
+/* Gör Krokedil Demo Payments ikon lagom stor i kassan. Andra betalsätt påverkas inte. */
+.payment_method_kdp_gateway label img {
 	max-height: 30px !important;
 	width: auto !important;
 }
