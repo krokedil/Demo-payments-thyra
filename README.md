@@ -11,7 +11,7 @@ Detta pluginet är en betallösning som kan hantera både inline-och-redirect fl
 Varje utfall hanteras separat (godkänt, nekat, väntande, HTTP-fel, timeout och otolkbart svar) och ger en bestämd orderstatus, ordernotering och loggrad.
 
 ## Hur man laddar ned pluginet
-1.  Klona repot genom att köra: ```git clone https://github.com/thyrakrokedil/Demo-payments.git```
+1. Klona repot till pluginmappen. Kör från WordPress rotmapp: ```cd wp-content/plugins && git clone https://github.com/krokedil/Demo-payments-thyra.git```
 2. Aktivera pluginet i WordPress under **Tillägg-> Installerade tillägg**
 3. Om du vill, ändra inställningarna under **WooCommerce → Inställningar → Betalningar → Krokedil Demo Payments**
 
@@ -35,7 +35,7 @@ testprodukt och mock-endpointsen ovan. Inga riktiga betalningar genomförs.
 ### Förberedelser
 
 - [ ] Gatewayen är aktiverad under **WooCommerce → Inställningar → Betalningar → Krokedil Demo Payments** och **Loggning** är ikryssad.
-- [ ] Mock-endpointsen svarar på en adress som WordPress-servern når, till exempel sajtens egen adress följt av `/wp-content/plugins/Krokedil demo payments/mock-payment.php`.
+- [ ] Mock-endpointsen svarar på en adress som WordPress-servern når, till exempel sajtens egen adress följt av `/wp-content/plugins/Demo-payments-thyra/mock-payment.php`.
 - [ ] **Delad hemlighet** i inställningarna är samma som `SHARED_SECRET` i `mock-redirect.php`.
 - [ ] Varukorgen innehåller en testprodukt. Öppna shortcode-kassans sida och en sida med WooCommerce Checkout-blocket.
 
@@ -61,7 +61,7 @@ testprodukt och mock-endpointsen ovan. Inga riktiga betalningar genomförs.
 - [ ] Lägg beställningen: webbläsaren skickas till mock-betalsidan, som visar rätt ordernummer och belopp.
 - [ ] Välj **Godkänn**: kunden kommer till tack-sidan och ordern blir *Behandlas* med transaktions-ID.
 - [ ] Gör en ny beställning och välj **Neka**: kunden kommer tillbaka till kassan med ett felmeddelande och ordern blir *Misslyckad*.
-- [ ] Ändra `amount` i adressfältet på betalsidan och välj **Godkänn**: betalsidan avvisar förfrågan eftersom signaturen inte stämmer.
+- [ ] Ändra `amount` i adressfältet på betalsidan och ladda om: betalsidan svarar med 400 och att signaturen inte stämmer.
 - [ ] Ändra `status` i retur-adressen till butiken: ordern ändras inte och noteringen visar att en retur med ogiltig signatur avvisades.
 - [ ] Ladda om retur-adressen efter en godkänd betalning: kunden kommer till tack-sidan och ordern behandlas inte en gång till.
 - [ ] Töm **Delad hemlighet** och lägg en beställning: kunden stannar i kassan och ordern blir *Misslyckad*.
@@ -69,7 +69,7 @@ testprodukt och mock-endpointsen ovan. Inga riktiga betalningar genomförs.
 ### Efter varje utfall
 
 - [ ] Kontrollera orderanteckningarna och **WooCommerce → Status → Loggar** (källan `krokedil-demo-payments`).
-- [ ] Ikonen i kassan är högst 30 px hög. CSS-filen `assets/css/frontend.css` laddas bara på kassasidan.
+- [ ] Ikonen i shortcode-kassan är högst 30 px hög (blockkassan visar ingen ikon). CSS-filen `assets/css/frontend.css` laddas bara på kassasidan.
 - [ ] `wp-content/debug.log` innehåller inga nya fel eller varningar från pluginet.
 
 ## phpcs och PHPStan
@@ -82,7 +82,8 @@ Installera utvecklingsberoendena med `composer install`. Kör sedan, i pluginmap
 composer stan          # PHPStan, inställningar i phpstan.neon.dist
 ```
 
-phpcs undantar `mock-payment.php` och `mock-redirect.php`, eftersom de körs utanför WordPress.
+phpcs undantar alla filer som matchar `mock-*.php` (`mock-payment.php`, `mock-redirect.php` och
+`assets/html/mock-redirect.php`), eftersom de körs utanför WordPress.
 Inga regler i WordPress-standarden är avstängda. Där en regel inte passar finns en
 `// phpcs:ignore` med en kort motivering i koden.
 PHPStan använder WordPress- och WooCommerce-stubs och körs på nivå 9, den högsta nivån.
