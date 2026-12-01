@@ -183,12 +183,16 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 		}
 
 		if ( $order->is_paid() ) {
-			echo '<p>Tack! Din betalning är mottagen.</p>';
+			$text = 'Tack! Din betalning är mottagen.';
 		} elseif ( $order->has_status( 'on-hold' ) && 'manual' === $this->get_option( 'mode' ) ) {
-			echo '<p>Tack för din beställning! Vänligen överför summan i orderbekräftelsen till vårt konto.</p>';
+			$text = 'Tack för din beställning! Vänligen överför summan i orderbekräftelsen till vårt konto.';
 		} elseif ( $order->has_status( 'on-hold' ) ) {
-			echo '<p>Tack! Vi väntar på bekräftelse av din betalning och mejlar dig när den är klar.</p>';
+			$text = 'Tack! Vi väntar på bekräftelse av din betalning och mejlar dig när den är klar.';
+		} else {
+			return;
 		}
+
+		echo '<p>' . esc_html( $text ) . '</p>';
 	}
 
 	/**
