@@ -5,6 +5,10 @@
  * @package KrokedilDemoPayments
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Betalningsmetoden, med tre lägen:
  * - Manuellt: inget API-anrop, ordern väntar på manuell bekräftelse.
@@ -657,6 +661,11 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 * @return void
 	 */
 	public function email_instructions( $order, $sent_to_admin, $plain_text = false ) {
+		// Texten är till kunden, så butikens eget mejl ska inte ha den.
+		if ( $sent_to_admin ) {
+			return;
+		}
+
 		// WooCommerce skickar orderobjektet. wc_get_order() klarar både ett orderobjekt och ett ID.
 		$this->print_instructions( wc_get_order( $order ), (bool) $plain_text );
 	}
@@ -784,15 +793,16 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Hämtar ett textfält ur API-svaret som rensad text. JSON-värden kan ha vilken typ som helst.
+	 * Hämtar ett fält ur API-svaret som rensad text. Tal görs om till text, eftersom leverantören
+	 * kan skicka till exempel transaktions-ID:t som ett tal. Arrayer och null ger reservvärdet.
 	 *
 	 * @param array<mixed, mixed> $data     Det avkodade svaret.
 	 * @param string              $key      Fältets namn.
-	 * @param string              $fallback Värdet om fältet saknas eller inte är text.
+	 * @param string              $fallback Värdet om fältet saknas eller inte är text eller tal.
 	 * @return string
 	 */
 	private function text_field( $data, $key, $fallback ) {
-		return isset( $data[ $key ] ) && is_string( $data[ $key ] ) ? sanitize_text_field( $data[ $key ] ) : $fallback;
+		return isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ? sanitize_text_field( (string) $data[ $key ] ) : $fallback;
 	}
 
 	/**

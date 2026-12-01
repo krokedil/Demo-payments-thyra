@@ -5,6 +5,10 @@
  * @package KrokedilDemoPayments
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Fälten som visas under WooCommerce → Inställningar → Betalningar → Krokedil Demo Payments.
  */
