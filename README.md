@@ -23,7 +23,7 @@ Tillgängliga scenarier: `approved`, `declined`, `pending`, `error500`, `error40
 
 **Redirect: `mock-redirect.php`.** En betalsida med knapparna Godkänn och Neka.
 1. Skapa en nyckel: t.ex med en random password generator
-2. Lägg in den i `mock-redirect.php`: `const SHARED_SECRET = '<nyckeln>';`
+2. Kopiera `mock-config.example.php` till `mock-config.php` och lägg in nyckeln: `'shared_secret' => '<nyckeln>'`. `mock-config.php` ignoreras av git.
 3. Klistra in samma nyckel i inställningen **Delad hemlighet**.
 4. Sätt endpoint-URL:en till filens adress, utan `scenario`.
 
@@ -36,7 +36,7 @@ testprodukt och mock-endpointsen ovan. Inga riktiga betalningar genomförs.
 
 - [ ] Gatewayen är aktiverad under **WooCommerce → Inställningar → Betalningar → Krokedil Demo Payments** och **Loggning** är ikryssad.
 - [ ] Mock-endpointsen svarar på en adress som WordPress-servern når, till exempel sajtens egen adress följt av `/wp-content/plugins/Demo-payments-thyra/mock-payment.php`.
-- [ ] **Delad hemlighet** i inställningarna är samma som `SHARED_SECRET` i `mock-redirect.php`.
+- [ ] **Delad hemlighet** i inställningarna är samma som `shared_secret` i `mock-config.php`.
 - [ ] Varukorgen innehåller en testprodukt. Öppna shortcode-kassans sida och en sida med WooCommerce Checkout-blocket.
 
 ### Kör i vardera kassan
