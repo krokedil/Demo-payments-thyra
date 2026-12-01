@@ -36,6 +36,8 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 		$this->init_form_fields();
 		$this->init_settings();
 
+		// Både shortcode-kassan och blockkassan ska följa samma inställning för Aktivera.
+		$this->enabled     = $this->get_option( 'enabled' );
 		$this->title       = $this->get_option( 'title' );
 		$this->description = $this->get_option( 'description' );
 
