@@ -2,17 +2,17 @@
 Ett övningsbetalsätt för WooCommerce som kör mot en mock-betalleverantör. Pluginet visar hur en betalgateway hanterar olika svar, fel och säkerhet.
 
 ## Vad pluginet gör
-Detta pluginet är en betallösning som kan hantera både inline-och-redirect flöden, även manuellt flöde. Detta plugin har funktion för att fungera både i blockkassan och shortcode-kassan. De tre lägen som finns är:
+Det här pluginet är en betallösning som kan hantera både inline-och-redirect flöden, även manuellt flöde. Detta plugin har funktion för att fungera både i blockkassan och shortcode-kassan. De tre lägen som finns är:
 
 - **Manuellt:** inget API-anrop. Ordern sätts som *Pausad* och betalningen bekräftas manuellt.
 - **Inline:** kunden stannar i kassan medan butikens server anropar betal-API:t.
 - **Redirect:** kunden skickas till en betalsida och sedan tillbaka till butiken.
 
-Varje utfall hanteras separat (godkänt, nekat, väntande, HTTP-fel, timeout och otolkbart svar) och ger en bestämd orderstatus, ordernotering och loggrad.
+Varje utfall hanteras separat (godkänt, nekat, väntande, HTTP-fel, timeout och otolkbart svar) och ger en bestämd orderstatus och ordernotering, och en loggrad när **Loggning** är påslaget.
 
 ## Hur man laddar ned pluginet
 1. Klona repot till pluginmappen. Kör från WordPress rotmapp: ```cd wp-content/plugins && git clone https://github.com/krokedil/Demo-payments-thyra.git```
-2. Aktivera pluginet i WordPress under **Tillägg-> Installerade tillägg**
+2. Aktivera pluginet i WordPress under **Tillägg → Installerade tillägg**
 3. Om du vill, ändra inställningarna under **WooCommerce → Inställningar → Betalningar → Krokedil Demo Payments**
 
 ## Hur man sätter upp mock-endpointen
@@ -22,7 +22,7 @@ Mock-endpointen finns i filerna mock-payment.php och mock-redirect.php
 Tillgängliga scenarier: `approved`, `declined`, `pending`, `error500`, `error400`, `badjson` (200 med trasig JSON) och `timeout` (svarar efter 20 s, längre än gatewayens timeout på 15 s).
 
 **Redirect: `mock-redirect.php`.** En betalsida med knapparna Godkänn och Neka.
-1. Skapa en nyckel: t.ex med en random password generator
+1. Skapa en nyckel, till exempel med `openssl rand -hex 32`. Undvik tecken som `'` och `\`, eftersom de kan förstöra PHP-strängen i `mock-config.php`.
 2. Kopiera `mock-config.example.php` till `mock-config.php` och lägg in nyckeln: `'shared_secret' => '<nyckeln>'`. `mock-config.php` ignoreras av git.
 3. Klistra in samma nyckel i inställningen **Delad hemlighet**.
 4. Sätt endpoint-URL:en till filens adress, utan `scenario`.
@@ -82,11 +82,11 @@ Installera utvecklingsberoendena med `composer install`. Kör sedan, i pluginmap
 composer stan          # PHPStan, inställningar i phpstan.neon.dist
 ```
 
-phpcs undantar alla filer som matchar `mock-*.php` (`mock-payment.php`, `mock-redirect.php` och
-`assets/html/mock-redirect.php`), eftersom de körs utanför WordPress.
+phpcs undantar alla filer som matchar `mock-*.php` (`mock-payment.php`, `mock-redirect.php`,
+`mock-config.php`, `mock-config.example.php` och `assets/html/mock-redirect.php`), eftersom de körs utanför WordPress.
 Inga regler i WordPress-standarden är avstängda. Där en regel inte passar finns en
 `// phpcs:ignore` med en kort motivering i koden.
-PHPStan använder WordPress- och WooCommerce-stubs och körs på nivå 9, den högsta nivån.
+PHPStan använder WordPress- och WooCommerce-stubs och körs på nivå 9.
 
 | Körsätt | Resultat |
 |---|---|
