@@ -5,6 +5,10 @@
  * @package KrokedilDemoPayments
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Betalningsmetoden.
  */

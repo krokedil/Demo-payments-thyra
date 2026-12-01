@@ -5,6 +5,10 @@
  * @package KrokedilDemoPayments
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Laddar pluginets CSS-fil.
  */
