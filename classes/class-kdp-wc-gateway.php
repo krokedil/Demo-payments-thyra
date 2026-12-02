@@ -568,11 +568,11 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 			return;
 		}
 
-		// wp_kses_post() tillåter samma HTML som i ett inlägg och tar bort resten, till exempel <script>.
 		if ( $plain_text ) {
-			// Inga <p>-taggar i textmejl. WooCommerce tar bort eventuella taggar när textmejlet byggs.
-			echo wp_kses_post( $instructions ) . "\n\n";
+			// Textmejl: wp_kses() utan tillåtna taggar tar bort all HTML, så bara texten skrivs ut.
+			echo wp_kses( $instructions, array() ) . "\n\n";
 		} else {
+			// wp_kses_post() tillåter samma HTML som i ett inlägg och tar bort resten, till exempel <script>.
 			echo wp_kses_post( wpautop( wptexturize( $instructions ) ) );
 		}
 	}
