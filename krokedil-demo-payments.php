@@ -47,6 +47,7 @@ function kdp_init() {
 	}
 
 	// Klasserna laddas först här, när WooCommerce finns.
+	require_once __DIR__ . '/classes/class-kdp-security-events.php';
 	require_once __DIR__ . '/classes/class-kdp-settings.php';
 	require_once __DIR__ . '/classes/class-kdp-wc-gateway.php';
 	require_once __DIR__ . '/classes/class-kdp-blocks-support.php';

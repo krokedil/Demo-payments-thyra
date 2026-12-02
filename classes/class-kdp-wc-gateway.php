@@ -78,6 +78,15 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 		}
 
 		$mode = $this->get_option( 'mode' );
+		KDP_Security_Events::emit(
+			'checkout_started',
+			$order->get_id(),
+			array(
+				'mode'   => $mode,
+				'amount' => $this->format_amount( $order->get_total() ),
+			)
+		);
+
 		if ( 'manual' === $mode ) {
 			return $this->process_manual( $order );
 		}
@@ -258,6 +267,8 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 			$endpoint
 		);
 
+		KDP_Security_Events::emit( 'redirect_issued', $order->get_id(), array( 'amount' => $amount ) );
+
 		return array(
 			'result'   => 'success',
 			'redirect' => $pay_url,
@@ -291,9 +302,12 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 */
 	public function handle_return() {
 		$params = $this->get_return_params();
-		$order  = $this->get_returned_order( $params );
+		KDP_Security_Events::emit( 'return_received', $params['order_id'], array( 'status' => $params['status'] ) );
+
+		$order = $this->get_returned_order( $params );
 
 		if ( ! $this->is_valid_return_signature( $params ) ) {
+			KDP_Security_Events::emit( 'return_signature_invalid', $order->get_id(), array( 'status' => $params['status'] ) );
 			$this->reject_return( $order, $params['status'] );
 		}
 
@@ -301,6 +315,14 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 		// beloppet i URL:en på väg TILL betalsidan och betalar 1 kr för en order på 390 kr.
 		$order_amount = $this->format_amount( $order->get_total() );
 		if ( $params['amount'] !== $order_amount ) {
+			KDP_Security_Events::emit(
+				'return_amount_mismatch',
+				$order->get_id(),
+				array(
+					'amount'   => $params['amount'],
+					'expected' => $order_amount,
+				)
+			);
 			$result = $this->outcome_unknown( $order, "Beloppet stämmer inte: betalt {$params['amount']}, ordern är {$order_amount}." );
 			$this->redirect( $result['redirect'] );
 		}
@@ -309,6 +331,7 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 
 		// Redan betald (t.ex. kunden laddade om sidan): hantera inte samma retur två gånger.
 		if ( $order->is_paid() ) {
+			KDP_Security_Events::emit( 'return_already_paid', $order->get_id() );
 			$this->redirect( $this->get_return_url( $order ) );
 		}
 
@@ -345,6 +368,7 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 		$order = $params['order_id'] ? wc_get_order( $params['order_id'] ) : false;
 
 		if ( ! $order instanceof WC_Order || ! $order->key_is_valid( $params['key'] ) || $this->id !== $order->get_payment_method() ) {
+			KDP_Security_Events::emit( 'return_invalid_order', $params['order_id'] );
 			wp_die( esc_html__( 'Ogiltig order.', 'krokedil-demo-payments' ), esc_html__( 'Fel', 'krokedil-demo-payments' ), array( 'response' => 400 ) );
 		}
 
@@ -415,6 +439,7 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 * @return array<string, string>
 	 */
 	private function outcome_approved( $order, $reference ) {
+		$this->outcome_event( 'outcome_approved', $order );
 		$this->log( 'Godkänd. Referens: ' . $this->or_missing( $reference ), 'info', $order );
 
 		// payment_complete() sparar transaktions-ID, sätter betaldatum,
@@ -438,6 +463,7 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 * @return array<string, string>
 	 */
 	private function outcome_pending( $order, $reference ) {
+		$this->outcome_event( 'outcome_pending', $order );
 		$this->log( 'Väntande. Referens: ' . $this->or_missing( $reference ), 'info', $order );
 		$this->save_reference( $order, $reference );
 
@@ -457,6 +483,7 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 * @return array<string, string>
 	 */
 	private function outcome_declined( $order, $reference, $reason ) {
+		$this->outcome_event( 'outcome_declined', $order );
 		$this->log( "Nekad ({$reason}). Referens: " . $this->or_missing( $reference ), 'warning', $order );
 		$this->save_reference( $order, $reference );
 
@@ -477,6 +504,7 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 * @return array<string, string>
 	 */
 	private function outcome_error( $order, $message ) {
+		$this->outcome_event( 'outcome_error', $order );
 		$this->log( 'Tekniskt fel: ' . $message, 'error', $order );
 
 		wc_increase_stock_levels( $order );
@@ -494,12 +522,24 @@ class KDP_WC_Gateway extends WC_Payment_Gateway {
 	 * @return array<string, string>
 	 */
 	private function outcome_unknown( $order, $message ) {
+		$this->outcome_event( 'outcome_unknown', $order );
 		$this->log( 'OKÄNT UTFALL, kräver manuell kontroll: ' . $message, 'error', $order );
 		$order->update_status( 'on-hold', 'OKÄNT UTFALL. Kontrollera hos betalleverantören innan kunden debiteras igen. ' . $message );
 
 		// Kunden får inte försöka igen i kassan (risk för dubbeldebitering).
 		WC()->cart->empty_cart();
 		return $this->success( $order );
+	}
+
+	/**
+	 * Säkerhetshändelse för ett utfall. Statusen före ändringen visar race och replay.
+	 *
+	 * @param string   $event Händelsens namn.
+	 * @param WC_Order $order Ordern.
+	 * @return void
+	 */
+	private function outcome_event( $event, $order ) {
+		KDP_Security_Events::emit( $event, $order->get_id(), array( 'previous_status' => $order->get_status() ) );
 	}
 
 	/**
