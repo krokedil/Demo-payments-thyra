@@ -29,18 +29,21 @@ class KDP_Security_Events {
 			return;
 		}
 
-		$line = wp_json_encode(
-			array_merge(
-				array(
-					// Millisekunder behövs för att se race (flera anrop samtidigt).
-					'ts'       => ( new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ) )->format( 'Y-m-d\TH:i:s.v\Z' ),
-					'event'    => $event,
-					'order_id' => $order_id,
-					'client'   => self::client(),
-				),
-				$fields
-			)
+		$base = array(
+			// Millisekunder behövs för att se race (flera anrop samtidigt).
+			'ts'       => ( new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ) )->format( 'Y-m-d\TH:i:s.v\Z' ),
+			'event'    => $event,
+			'order_id' => $order_id,
+			'client'   => self::client(),
 		);
+
+		// Testkörningar skickar X-KDP-Run-Id så att varje scenario går att filtrera fram i loggen.
+		$run = self::run_id();
+		if ( '' !== $run ) {
+			$base['run'] = $run;
+		}
+
+		$line = wp_json_encode( array_merge( $base, $fields ) );
 
 		// JSON-kodningen escapar radbrytningar, så ingen kan skapa falska rader (log injection).
 		if ( false === $line ) {
@@ -61,5 +64,17 @@ class KDP_Security_Events {
 	private static function client() {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		return substr( hash_hmac( 'sha256', $ip, wp_salt() ), 0, 16 );
+	}
+
+	/**
+	 * Testkörningens id från headern X-KDP-Run-Id, eller tom sträng. Bara till för testharnesset.
+	 *
+	 * @return string
+	 */
+	private static function run_id() {
+		if ( ! isset( $_SERVER['HTTP_X_KDP_RUN_ID'] ) || ! is_string( $_SERVER['HTTP_X_KDP_RUN_ID'] ) ) {
+			return '';
+		}
+		return substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_KDP_RUN_ID'] ) ), 0, 64 );
 	}
 }

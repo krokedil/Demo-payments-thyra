@@ -14,6 +14,7 @@ Loggningen är på bara om konstanten `KDP_SECURITY_LOG` (sökväg till loggfile
 | `event` | `return_received` | Vad som hände. |
 | `order_id` | `123` | Vilken order det gäller. |
 | `client` | `3f9a1c0d7e2b4a61` | Hash av kundens IP-adress. Visar att samma klient gör många försök, utan att IP-adressen sparas. |
+| `run` | `20261202-race` | Bara vid testkörningar. Kommer från headern `X-KDP-Run-Id` och gör att ett scenario går att filtrera fram. Saknas i normal trafik. |
 
 ## Händelser
 
