@@ -1,0 +1,11 @@
+// Hot: Enumerering – någon gissar order-id och nycklar mot retur-endpointen.
+// MITRE ATT&CK: T1595 (Active Scanning).
+// Typ: Schemalagd, kör var 10:e minut över de senaste 10 minuterna.
+// Tröskel: >= 5 ogiltiga order-returer från samma klient. En riktig kund träffar aldrig
+//          en order som inte är dess egen, så redan några få är misstänkt.
+// Entitet: client.
+KDP_Payments_CL
+| where TimeGenerated > ago(10m)
+| where event == "return_invalid_order"
+| summarize Attempts = count(), Orders = make_set(order_id, 20) by client
+| where Attempts >= 5

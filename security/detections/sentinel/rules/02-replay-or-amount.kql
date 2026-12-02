@@ -1,0 +1,12 @@
+// Hot: Replay och beloppsmanipulation – kritiskt, för här kan pengar ha bytt ägare fel.
+// MITRE ATT&CK: T1565.001 (Data Manipulation). Replay av en giltig, signerad länk har ingen
+//               exakt ATT&CK-teknik; mappningen är den närmaste.
+// Typ: NRT (near-real-time) – ska larma direkt, hög allvarlighetsgrad.
+// Fångar två saker, båda allvarliga var för sig:
+//   1. return_amount_mismatch: giltig signatur men fel belopp (betala för lite för ordern).
+//   2. outcome_approved på en order som redan var cancelled/failed = en gammal länk spelas upp.
+// Entitet: client, order_id.
+KDP_Payments_CL
+| where event == "return_amount_mismatch"
+    or (event == "outcome_approved" and previous_status in ("cancelled", "failed"))
+| project TimeGenerated, event, order_id, client, previous_status, amount, expected

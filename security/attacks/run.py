@@ -131,10 +131,14 @@ def scenario_baseline(run_id: str) -> None:
 
 
 def scenario_tamper_status(run_id: str) -> None:
-    """Manipulation: ta Neka-länken och byt status till approved. Signaturen blir ogiltig."""
-    shop = Shop(run_id)
-    _approve, decline = shop.payment_links(shop.buy())
-    shop.visit(with_query(decline, {"status": "approved"}))
+    """Manipulation: ta Neka-länken och byt status till approved. Signaturen blir ogiltig.
+
+    Körs tre gånger så att detektionsregeln (>= 3 ogiltiga signaturer per klient) kan larma.
+    """
+    for _ in range(3):
+        shop = Shop(run_id)
+        _approve, decline = shop.payment_links(shop.buy())
+        shop.visit(with_query(decline, {"status": "approved"}))
 
 
 def scenario_enumerate(run_id: str) -> None:

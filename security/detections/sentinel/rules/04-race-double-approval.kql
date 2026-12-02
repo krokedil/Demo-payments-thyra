@@ -1,0 +1,10 @@
+// Hot: Race condition – samma order hinner godkännas flera gånger innan is_paid()-spärren tar.
+// MITRE ATT&CK: T1565.001 (Data Manipulation) som närmaste.
+// Typ: NRT (near-real-time) – ska larma direkt.
+// Tröskel: >= 2 outcome_approved för SAMMA order_id inom 60 sekunder. En normal order
+//          godkänns exakt en gång, så två inom en minut är alltid fel.
+// Entitet: order_id, client.
+KDP_Payments_CL
+| where event == "outcome_approved"
+| summarize Approvals = count(), Start = min(TimeGenerated), End = max(TimeGenerated) by order_id, client
+| where Approvals >= 2 and datetime_diff('second', End, Start) <= 60

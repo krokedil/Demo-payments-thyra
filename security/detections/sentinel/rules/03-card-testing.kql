@@ -1,0 +1,12 @@
+// Hot: Card testing – någon testar stulna kort med många snabba köp som nekas.
+// MITRE ATT&CK: T1110 (Brute Force) som närmaste; card testing är i grunden ett
+//               bedrägerimönster snarare än en klassisk intrångsteknik.
+// Typ: Schemalagd, kör var 15:e minut över de senaste 15 minuterna.
+// Tröskel: >= 5 OLIKA nekade ordrar från samma klient. dcount på order_id gör att
+//          samma order som nekas flera gånger inte blåser upp siffran.
+// Entitet: client.
+KDP_Payments_CL
+| where TimeGenerated > ago(15m)
+| where event == "outcome_declined"
+| summarize DeclinedOrders = dcount(order_id), Orders = make_set(order_id, 20) by client
+| where DeclinedOrders >= 5
