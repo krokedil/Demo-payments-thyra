@@ -102,7 +102,7 @@ PHPStan använder WordPress- och WooCommerce-stubs och körs på nivå 9.
 | Körsätt | Resultat |
 |---|---|
 | PHPStan på originalkoden | Klarar inte nivå 0 (89 fel). Klasserna låg inuti `kdp_init()`, så PHPStan hittade dem inte. |
-| PHPStan efter kodändringar med Claude-hjälp | Nivå 9, 0 fel |
+| PHPStan efter kodändringar | Nivå 9, 0 fel |
 
 
 ## Ofärdigt
