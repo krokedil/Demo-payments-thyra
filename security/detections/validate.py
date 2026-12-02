@@ -52,11 +52,15 @@ def rule_signature(rows: list[dict]) -> list:
 
 
 def rule_replay_or_amount(rows: list[dict]) -> list:
-    """02: belopp stämmer inte, eller godkännande på en redan avbruten/misslyckad order."""
+    """02: belopp stämmer inte, eller godkännande på en redan avbruten order.
+
+    Bara previous_status == "cancelled". "failed" är UTE: en nekad och sedan ombetald order
+    är ett giltigt flöde och skulle ge falsklarm.
+    """
     return [
         r for r in rows
         if r.get("event") == "return_amount_mismatch"
-        or (r.get("event") == "outcome_approved" and r.get("previous_status") in ("cancelled", "failed"))
+        or (r.get("event") == "outcome_approved" and r.get("previous_status") == "cancelled")
     ]
 
 

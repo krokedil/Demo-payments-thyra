@@ -4,9 +4,12 @@
 // Typ: NRT (near-real-time) – ska larma direkt, hög allvarlighetsgrad.
 // Fångar två saker, båda allvarliga var för sig:
 //   1. return_amount_mismatch: giltig signatur men fel belopp (betala för lite för ordern).
-//   2. outcome_approved på en order som redan var cancelled/failed = en gammal länk spelas upp.
+//   2. outcome_approved på en order som redan var cancelled = en gammal länk spelas upp.
+// OBS: previous_status == "failed" ingår INTE. En kund vars betalning nekades och som sedan
+//      betalar samma order igen har ordern i failed när godkännandet kommer – det är ett
+//      vanligt, giltigt WooCommerce-flöde och skulle ge falsklarm. Bara "cancelled".
 // Entitet: client, order_id.
 KDP_Payments_CL
 | where event == "return_amount_mismatch"
-    or (event == "outcome_approved" and previous_status in ("cancelled", "failed"))
+    or (event == "outcome_approved" and previous_status == "cancelled")
 | project TimeGenerated, event, order_id, client, previous_status, amount, expected

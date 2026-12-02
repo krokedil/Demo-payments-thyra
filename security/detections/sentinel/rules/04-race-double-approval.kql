@@ -3,8 +3,11 @@
 // Typ: NRT (near-real-time) – ska larma direkt.
 // Tröskel: >= 2 outcome_approved för SAMMA order_id inom 60 sekunder. En normal order
 //          godkänns exakt en gång, så två inom en minut är alltid fel.
-// Entitet: order_id, client.
+// Grupperas BARA på order_id. Grupperar man även på client missas racet om de parallella
+// returerna kommer från olika klienter; klienterna samlas i stället upp med make_set.
+// Entitet: order_id.
 KDP_Payments_CL
 | where event == "outcome_approved"
-| summarize Approvals = count(), Start = min(TimeGenerated), End = max(TimeGenerated) by order_id, client
+| summarize Approvals = count(), Clients = make_set(client, 10),
+            Start = min(TimeGenerated), End = max(TimeGenerated) by order_id
 | where Approvals >= 2 and datetime_diff('second', End, Start) <= 60

@@ -56,7 +56,7 @@ Loggningen är på bara om konstanten `KDP_SECURITY_LOG` (sökväg till loggfile
 
 | Loggas inte | Varför |
 |---|---|
-| IP-adress i klartext | Personuppgift. Hashen räcker för att se mönster. |
+| IP-adress i klartext | Personuppgift. I stället loggas `client` = `hash_hmac('sha256', ip, wp_salt())`, avkortad. `wp_salt()` är en hemlig, sajtunik nyckel, så hashen går inte att vända genom att pröva alla IPv4-adresser – det kräver nyckeln. Räcker för att se att samma klient återkommer. |
 | Order-nyckel och hela retur-URL:en | Nyckeln fungerar som ett lösenord till ordern. |
 | Signatur och delad hemlighet | Behövs inte, och hemligheten får aldrig läcka. |
 | Namn, e-post, adress | Personuppgifter som inte behövs för att upptäcka attacker. |
