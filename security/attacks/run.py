@@ -11,7 +11,7 @@ Konfiguration via miljövariabler:
     KDP_WP_APP_PASSWORD   Application password för den användaren (bara för replay)
 
 Exempel:
-    KDP_BASE_URL=https://thyra.krokedil.ngrok.io KDP_PRODUCT_ID=12 python3 attacks/run.py
+    KDP_BASE_URL=https://thyra.krokedil.ngrok.io KDP_PRODUCT_ID=52 python3 attacks/run.py
     python3 attacks/run.py baseline race          # bara valda scenarier
 """
 
@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +38,8 @@ WP_APP_PASSWORD = os.environ.get("KDP_WP_APP_PASSWORD", "")
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 # Testadress till kassan. Alla fält måste finnas för att checkouten ska gå igenom.
+# E-posten sätts per order i buy(), eftersom WooCommerce vägrar gästköp med en redan
+# registrerad adress.
 ADDRESS = {
     "first_name": "Test",
     "last_name": "Testsson",
@@ -44,7 +47,6 @@ ADDRESS = {
     "city": "Teststad",
     "postcode": "12345",
     "country": "SE",
-    "email": "test@example.com",
     "phone": "0700000000",
 }
 
@@ -91,9 +93,11 @@ class Shop:
         """Lägg en order: ny varukorg, lägg i vara, gå till kassan. Returnerar checkout-svaret."""
         self._track(self.session.get(f"{STORE_API}/cart", headers=self.headers))
         self._track(self.session.post(f"{STORE_API}/cart/add-item", headers=self.headers, json={"id": PRODUCT_ID, "quantity": 1}))
+        # Unik e-post per order, annars krockar gästköpet med ett redan registrerat konto.
+        address = {**ADDRESS, "email": f"test+{uuid.uuid4().hex[:12]}@example.com"}
         checkout = self._track(self.session.post(f"{STORE_API}/checkout", headers=self.headers, json={
-            "billing_address": ADDRESS,
-            "shipping_address": ADDRESS,
+            "billing_address": address,
+            "shipping_address": address,
             "payment_method": "kdp_gateway",
         }))
         return checkout.json()
