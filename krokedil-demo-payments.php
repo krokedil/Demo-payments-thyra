@@ -7,28 +7,30 @@
  * Text Domain: krokedil-demo-payments
  * Requires at least: 7
  * Requires PHP: 8.0
+ * Requires Plugins: woocommerce
  *
  * @package KrokedilDemoPayments
  */
 
-// Abspath.
+// Stoppar direktanrop av filen utanför WordPress.
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-// Funktionalitet för att WooCommerce Blocks ska känna igen pluginet.
+
+// Pluginets version. Används som cache-version för CSS och JS, så att webbläsaren hämtar nya
+// filer när versionen höjs. Ska vara samma som Version i headern ovan.
+define( 'KDP_VERSION', '1.0.0' );
+
+// Talar om för WooCommerce att pluginet fungerar med HPOS (custom_order_tables) och blockkassan.
+// Med HPOS sparas ordrar i egna tabeller.
 add_action(
 	'before_woocommerce_init',
 	function () {
-		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
-			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
-		}
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
 	}
 );
 
-
-// Prefix kdp - Krokedil demo payments.
-
-// Från claude, kunde ej hitta hur det gjordes.
 add_action( 'plugins_loaded', 'kdp_init' );
 
 /**
@@ -37,12 +39,15 @@ add_action( 'plugins_loaded', 'kdp_init' );
  * @return void
  */
 function kdp_init() {
+	// "Requires Plugins: woocommerce" i headern gör att WordPress inte låter pluginet aktiveras
+	// utan WooCommerce, och visar själv ett meddelande under Tillägg. Kontrollen här skyddar om
+	// WooCommerce ändå saknas, till exempel om mappen har tagits bort.
 	if ( ! class_exists( 'WooCommerce' ) ) {
-		// Visa felmeddelande.
 		return;
 	}
 
 	// Klasserna laddas först här, när WooCommerce finns.
+	require_once __DIR__ . '/classes/class-kdp-settings.php';
 	require_once __DIR__ . '/classes/class-kdp-wc-gateway.php';
 	require_once __DIR__ . '/classes/class-kdp-blocks-support.php';
 	require_once __DIR__ . '/classes/class-kdp-assets.php';
@@ -53,7 +58,7 @@ function kdp_init() {
 	// Filter, så att WooCommerce känner igen betalningsmetoden.
 	add_filter( 'woocommerce_payment_gateways', 'kdp_add_gateway' );
 
-	// Copilot, registrerar betalningsmetoden för WooCommerce Blocks.
+	// Registrerar betalningsmetoden i blockkassan.
 	add_action(
 		'woocommerce_blocks_payment_method_type_registration',
 		function ( $registry ) {
@@ -61,7 +66,6 @@ function kdp_init() {
 		}
 	);
 }
-
 
 /**
  * Lägger till betalningsmetoden i WooCommerce.
