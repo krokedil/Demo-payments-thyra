@@ -1,5 +1,5 @@
 # Krokedil demo payments
-Ett övningsbetalsätt för WooCommerce som kör mot en mock-betalleverantör. Pluginet visar hur en betalgateway hanterar olika svar, fel och säkerhet.
+Ett övningsbetalsätt för WooCommerce som kör mot en mock-betalleverantör. Pluginet visar hur en betalgateway hanterar olika svar, fel och säkerhet. Denna var gjord med hjälp av AI-assustent, Claude opus 4.8.
 
 ## Vad pluginet gör
 Det här pluginet är en betallösning som kan hantera både inline-och-redirect flöden, även manuellt flöde. Detta plugin har funktion för att fungera både i blockkassan och shortcode-kassan. De tre lägen som finns är:
@@ -83,6 +83,39 @@ testprodukt och mock-endpointsen ovan. Inga riktiga betalningar genomförs.
 - [ ] `wp-content/debug.log` innehåller inga nya fel eller varningar från pluginet.
 - [ ] Webbläsarens konsol visar inga fel, i varken shortcode-kassan eller blockkassan.
 
+## Säkerhet
+
+Betalflöden är attackmål, så pluginet gör flera kontroller. Telemetrin beskrivs i
+[docs/telemetry.md](docs/telemetry.md); detektionsregler och attacker finns i [security/](security/).
+
+### Signering och verifiering (redirect)
+- **Ut:** förfrågan till betalsidan signeras med HMAC-SHA256 över `order_id | amount | return_url`
+  med den delade hemligheten. Ändras ett fält på vägen blir signaturen ogiltig.
+- **Tillbaka:** `handle_return()` räknar om en HMAC över `order_id | status | reference | amount`
+  och jämför med `hash_equals()` (konstant tid). Stämmer den inte ändras inget, och försöket loggas.
+
+### Fler kontroller i returen
+- **Order-nyckel** (`key_is_valid()`): ingen kan begära någon annans order genom att gissa order-id.
+- **Rätt betalsätt:** returen godtas bara om ordern faktiskt använder den här gatewayen.
+- **Beloppskontroll:** även med giltig signatur jämförs beloppet med orderns summa, så en 390 kr-order
+  inte kan betalas som 1 kr. Avviker beloppet blir utfallet `okänt` (on-hold), inte godkänt.
+- **Idempotens:** en redan betald order hanteras inte en andra gång (t.ex. när kunden laddar om).
+- **Saknad hemlighet:** utan delad hemlighet verifieras och godkänns ingenting.
+
+### Indata, utdata och hemligheter
+- Query-parametrar saneras (`sanitize_text_field( wp_unslash( … ) )`) och typkontrolleras; utdata
+  escapas (`esc_html`/`esc_url`/`wp_kses`, `htmlspecialchars()` i mock-sidan utanför WordPress).
+- Ingen nonce i returen, med flit — anropet kommer från leverantören, inte ett formulär på sajten;
+  skyddet är i stället order-nyckeln plus HMAC-signaturen.
+- Den delade hemligheten ligger i git-ignorerade `mock-config.php` och syns aldrig i loggar.
+
+### Telemetri
+`KDP_Security_Events::emit()` skriver JSON-rader om säkerhetshändelser till konstanten
+`KDP_SECURITY_LOG` (se [docs/telemetry.md](docs/telemetry.md)). IP:n loggas som
+`hash_hmac('sha256', ip, wp_salt())` — hashad med en sajtunik nyckel, inte i klartext. `LOCK_EX`
+hindrar att parallella anrop blandar ihop rader, loggen ligger utanför webbroten, och ett skrivfel
+stoppar aldrig ett köp.
+
 ## phpcs och PHPStan
 
 Installera utvecklingsberoendena med `composer install`. Kör sedan, i pluginmappen:
@@ -105,7 +138,17 @@ PHPStan använder WordPress- och WooCommerce-stubs och körs på nivå 9.
 | PHPStan efter kodändringar | Nivå 9, 0 fel |
 
 
-## Ofärdigt
+## Ofärdigt och kända begränsningar
 
-- **Dubbelklick:** inget skydd på serversidan mot två samtidiga betalförsök, vilket kan ge dubbel debitering.
+Ärligt, eftersom det hör till ett säkerhetsarbete. Både replay och race *upptäcks* av
+detektionsreglerna i [security/detections/](security/detections/) även där koden inte förhindrar dem.
+
+- **Replay:** returens signatur innehåller ingen tidsstämpel eller engångsnyckel. En gammal, giltigt
+  signerad "approved"-länk kan spelas upp igen om ordern hamnat i ett obetalt läge (t.ex. avbruten).
+  En riktig leverantör ska bara kunna signera ett godkännande en gång.
+- **Race / dubbelklick:** `is_paid()`-kontrollen i returen är inte atomär. Flera parallella returer
+  kan hinna förbi den innan ordern hunnit sättas som betald, vilket kan ge dubbla godkännanden.
+  Inget serversideskydd mot två samtidiga betalförsök.
 - **Inga webhooks:** om kunden stänger fliken efter betalning i redirect-läget får butiken aldrig veta det.
+- **Mock-filerna hör inte hemma i produktion** (`mock-redirect.php`, `mock-payment.php`): de spelar
+  betalleverantör och innehåller testlogik; de ska aldrig följa med till en riktig butik.
