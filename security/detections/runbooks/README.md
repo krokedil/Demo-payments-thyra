@@ -15,6 +15,7 @@ Inneslutning → Eskalering.** KQL-frågorna är färdiga att klistra in i Senti
 | KDP-004 Race / dubbelgodkännande | [KDP-004.md](KDP-004.md) | Hög |
 | KDP-005 Enumerering | [KDP-005.md](KDP-005.md) | Medel |
 | KDP-006 Avvikande nekandegrad | [KDP-006.md](KDP-006.md) | Medel |
+| KDP-007 Eskalerande klient | [KDP-007.md](KDP-007.md) | Medel |
 
 ## En sak att veta om `client`
 

@@ -3,6 +3,15 @@
 Varje regel har ett ID (`KDP-00N-namn`) och en version överst i sin `.kql`. Här står vad som
 ändrats och varför. Finjustering av trösklar loggas i [TUNING.md](TUNING.md).
 
+## 2026-12-09
+
+### Lagt till
+- **KDP-007-escalating-client v1.0** — korrelationsregel: samma klient som både enumererar
+  (`return_invalid_order`) och manipulerar signaturer (`return_signature_invalid`) inom 15 min.
+  Slår tidigare än KDP-001/005 genom att korrelera två svagare signaler. Ingen ny telemetri.
+- Testdatan (`kustainer/fixtures/`) fick scenariot `citest-escalation`, och `run_kql.py` kräver
+  att KDP-007 larmar.
+
 ## 2026-12-08
 
 ### Lagt till

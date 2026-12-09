@@ -27,3 +27,5 @@
 {"ts":"2026-12-08T12:00:51.000Z","event":"return_amount_mismatch","order_id":5002,"client":"attacker-replay","run":"citest-replay","amount":"1.00","expected":"390.00"}
 {"ts":"2026-12-08T12:01:00.000Z","event":"outcome_approved","order_id":6001,"client":"attacker-race","run":"citest-race","previous_status":"pending"}
 {"ts":"2026-12-08T12:01:00.500Z","event":"outcome_approved","order_id":6001,"client":"attacker-race-2","run":"citest-race","previous_status":"pending"}
+{"ts":"2026-12-08T12:01:10.000Z","event":"return_invalid_order","order_id":7001,"client":"attacker-escalate","run":"citest-escalation"}
+{"ts":"2026-12-08T12:01:12.000Z","event":"return_signature_invalid","order_id":7002,"client":"attacker-escalate","run":"citest-escalation"}

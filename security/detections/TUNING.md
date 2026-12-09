@@ -13,6 +13,7 @@ valda, inte gissade. Varje rad: regel, ändring, orsak.
 | 2026-12-08 | KDP-004 | Gruppering | `by order_id` (inte `order_id, client`) | Gruppering på client missade ett race där de parallella returerna kom från olika klienter. |
 | 2026-12-08 | KDP-006 | Känslighet | `series_decompose_anomalies(..., 2.5)` | Standardtröskel. Sänks om verkliga toppar missas, höjs om kampanjer/helgtoppar ger brus. Kräver baseline över flera dygn innan den kan finjusteras på riktigt. |
 | 2026-12-08 | KDP-006 | Volymgolv | `Total >= 20` / timme (v1.1) | En lugn timme med ett par köp kan ge hög andel nekade på slump (1 av 2 = 50 %) och larma utan att något hänt. Golvet kräver meningsfull volym innan en avvikelse räknas. Minskar FP på lågtrafik. |
+| 2026-12-09 | KDP-007 | Tröskel | ≥ 1 enumerering **och** ≥ 1 signaturfel / klient / 15 min | Till skillnad från tröskelreglerna är det *kombinationen* som är signalen, inte upprepning. En kund gör varken det ena eller det andra, så ett av varje räcker – och gör att regeln slår tidigare än KDP-001/005. |
 
 ## Hur en tröskel ändras
 

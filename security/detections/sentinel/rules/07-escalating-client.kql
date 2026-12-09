@@ -1,0 +1,25 @@
+// KDP-007-escalating-client  v1.0
+// Hot: Eskalerande klient – samma klient BÅDE gissar ordrar (return_invalid_order) OCH petar på
+//      signaturen (return_signature_invalid) inom kort tid. Var för sig fångas de av KDP-005/KDP-001,
+//      men kombinationen från samma klient är ett tydligare, tidigare tecken på ett riktat försök
+//      – recon som eskalerat till manipulation – och slår innan någon tröskel per enskild händelse
+//      hinner nås. En korrelationsregel: den tittar på ett mönster över två händelsetyper, inte ett
+//      antal av en.
+// Klassificering:
+//   CWE-639  Authorization Bypass Through User-Controlled Key (enumereringen).
+//   CWE-347  Improper Verification of Cryptographic Signature (manipulationen).
+//   MITRE ATT&CK: T1595 Active Scanning (recon-delen). Själva eskaleringen har ingen exakt teknik.
+//   OWASP OAT: OAT-014 Vulnerability Scanning ligger närmast.
+// Typ: Schemalagd, kör var 15:e minut över de senaste 15 minuterna.
+// Tröskel: minst en av varje från samma klient. Kombinationen är i sig signalen; en riktig kund gör
+//          varken det ena eller det andra, så ett av varje räcker (till skillnad från tröskelreglerna
+//          som kräver upprepning av EN händelse).
+// Entitet: client.
+KDP_Payments_CL
+| where TimeGenerated > ago(15m)
+| where event in ("return_invalid_order", "return_signature_invalid")
+| summarize Enum = countif(event == "return_invalid_order"),
+            Tamper = countif(event == "return_signature_invalid"),
+            Handelser = make_set(event),
+            Start = min(TimeGenerated), End = max(TimeGenerated) by client
+| where Enum >= 1 and Tamper >= 1
