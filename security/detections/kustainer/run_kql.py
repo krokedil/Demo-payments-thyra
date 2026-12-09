@@ -53,6 +53,7 @@ MUST_FIRE = {
     "03-card-testing.kql": True,
     "04-race-double-approval.kql": False,
     "05-enumeration-invalid-orders.kql": True,
+    "07-escalating-client.kql": True,
 }
 REQUIRE_ALL = bool(os.environ.get("KDP_REQUIRE_ALL"))
 
@@ -104,24 +105,63 @@ def ingest(events: list[dict]) -> None:
     kusto("mgmt", f".set-or-replace {TABLE} <|\ndatatable({header})\n[\n{body}\n]")
 
 
+def rule_meta(query: str) -> tuple[str, str]:
+    """Plockar 'Hot' och 'Typ' ur regelns header-kommentar (raderna som börjar med //)."""
+    hot = typ = "–"
+    for line in query.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("//"):
+            break  # förbi headern
+        text = stripped[2:].strip()
+        low = text.lower()
+        if low.startswith("hot:") and hot == "–":
+            hot = text[4:].strip()
+        elif low.startswith("typ:") and typ == "–":
+            typ = text[4:].strip()
+
+    def short(value: str, limit: int) -> str:
+        value = value.split(" – ")[0].split(". ")[0].strip()  # första meningen/leden
+        return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
+
+    return short(hot, 48), short(typ, 32)
+
+
 def write_github_summary(run: str, n_attack: int, n_baseline: int, results: list, ok: bool) -> None:
-    """Skriver en markdown-tabell till GitHub Actions jobbsammanfattning, om den körs i CI."""
+    """Skriver en utförlig markdown-sammanfattning till GitHub Actions jobbsammanfattning, i CI."""
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not path:
         return
+
+    passed = sum(1 for r in results if r[3].startswith("✓"))
+    failed = sum(1 for r in results if r[3].startswith("✗"))
+    skipped = sum(1 for r in results if "överhoppad" in r[3])
+    optional = sum(1 for r in results if r[3].startswith("~") and "överhoppad" not in r[3])
+
     lines = [
         "## KDP detektionsregler – testresultat",
         "",
-        f"Körning `{run}` · attackrader: {n_attack} · baselinerader: {n_baseline}",
+        f"### {'✅ OK' if ok else '❌ FEL'}",
         "",
-        "| Regel | Larm på attack | Tyst på baseline | Resultat |",
-        "|---|---|---|---|",
+        f"**{passed} godkända · {failed} fel · {optional} valfria · {skipped} överhoppade** "
+        f"av {len(results)} regler.",
+        f"Körning `{run}` · attackrader: **{n_attack}** · baselinerader: **{n_baseline}**.",
+        "",
+        "Varje regel måste larma på attackdatan och vara tyst på baseline. "
+        "`Larm på attack` = antal rader regeln gav; `Tyst på baseline` = ✓ om noll träffar.",
+        "",
+        "| Regel | Hot | Typ | Larm på attack | Tyst på baseline | Resultat |",
+        "|---|---|---|---|---|---|",
     ]
-    for name, fired, false_positive, verdict in results:
+    for name, fired, false_positive, verdict, query in results:
+        hot, typ = rule_meta(query)
         attack_col = "–" if fired is None else str(fired)
         base_col = "–" if false_positive is None else ("✓" if false_positive == 0 else f"✗ ({false_positive})")
-        lines.append(f"| `{name}` | {attack_col} | {base_col} | {verdict} |")
-    lines += ["", f"**Status: {'✅ OK' if ok else '❌ FEL'}**", ""]
+        lines.append(f"| `{name}` | {hot} | {typ} | {attack_col} | {base_col} | {verdict} |")
+
+    lines += ["", "### Frågorna som kördes", ""]
+    for name, _fired, _fp, _verdict, query in results:
+        lines += [f"<details><summary><code>{name}</code></summary>", "", "```kql", query.strip(), "```", "</details>", ""]
+
     with open(path, "a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
@@ -155,7 +195,7 @@ def main(argv: list[str]) -> int:
 
         if name in SKIP:
             print(f"  ~ {name}: avvikelseregel – kräver lång baseline, testas inte här")
-            results.append((name, None, None, "~ överhoppad (kräver baseline)"))
+            results.append((name, None, None, "~ överhoppad (kräver baseline)", query))
             continue
 
         ingest(attack)
@@ -165,18 +205,18 @@ def main(argv: list[str]) -> int:
 
         if false_positive:
             print(f"  ✗ {name}: LARMADE på baseline ({false_positive}) – falsk positiv")
-            results.append((name, fired, false_positive, "✗ falsk positiv på baseline"))
+            results.append((name, fired, false_positive, "✗ falsk positiv på baseline", query))
             ok = False
         elif fired:
             print(f"  ✓ {name}: larmade på attacken ({fired} rader)")
-            results.append((name, fired, false_positive, "✓ godkänd"))
+            results.append((name, fired, false_positive, "✓ godkänd", query))
         elif MUST_FIRE.get(name) or REQUIRE_ALL:
             print(f"  ✗ {name}: larmade INTE på attacken – kördes scenariot?")
-            results.append((name, fired, false_positive, "✗ larmade inte på attacken"))
+            results.append((name, fired, false_positive, "✗ larmade inte på attacken", query))
             ok = False
         else:
             print(f"  ~ {name}: inget larm (kräver replay-läge resp. att race vanns)")
-            results.append((name, fired, false_positive, "~ inget larm (valfritt scenario)"))
+            results.append((name, fired, false_positive, "~ inget larm (valfritt scenario)", query))
 
     write_github_summary(run, len(attack), len(baseline), results, ok)
 
