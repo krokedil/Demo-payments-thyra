@@ -1,0 +1,1 @@
+{"run": "citest", "note": "Fasta testdata för CI. Se events.jsonl – baseline + ett scenario per regel. Scenariot 'race' har två godkännanden på samma order från OLIKA klienter, vilket testar att KDP-004 grupperar på order_id (v1.1)."}
