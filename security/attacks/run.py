@@ -4,15 +4,17 @@
 Varje förfrågan får headern X-KDP-Run-Id: <run>-<scenario>, så att telemetrin (se
 ../../docs/telemetry.md) kan filtreras fram per scenario med fältet "run".
 
-Konfiguration via miljövariabler:
+Konfiguration via miljövariabler, eller en .env bredvid skriptet (se .env.example).
+Redan satta miljövariabler vinner över .env.
     KDP_BASE_URL          Butikens adress, t.ex. https://thyra.krokedil.ngrok.io
     KDP_PRODUCT_ID        Produkt-ID att lägga i varukorgen (en enkel, köpbar produkt)
     KDP_WP_USER           WordPress-användare (bara för replay-scenariot)
     KDP_WP_APP_PASSWORD   Application password för den användaren (bara för replay)
 
 Exempel:
-    KDP_BASE_URL=https://thyra.krokedil.ngrok.io KDP_PRODUCT_ID=52 python3 attacks/run.py
-    python3 attacks/run.py baseline race          # bara valda scenarier
+    cp attacks/.env.example attacks/.env   # fyll i en gång; .env är git-ignorerad
+    python3 attacks/run.py                 # läser .env automatiskt
+    python3 attacks/run.py baseline race   # bara valda scenarier
 """
 
 from __future__ import annotations
@@ -28,6 +30,21 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import requests
+
+
+def load_dotenv() -> None:
+    """Läser nyckel=värde ur en .env bredvid skriptet. Skriver inte över redan satta env-var."""
+    path = Path(__file__).resolve().parent / ".env"
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip())
+
+
+load_dotenv()
 
 BASE_URL = os.environ.get("KDP_BASE_URL", "http://localhost").rstrip("/")
 STORE_API = f"{BASE_URL}/wp-json/wc/store/v1"
@@ -123,11 +140,21 @@ class Shop:
 
 
 def scenario_baseline(run_id: str) -> None:
-    """Normala köp: lägg order och godkänn på betalsidan."""
-    for _ in range(3):
+    """Normal trafik. Det här är vad detektionerna INTE får larma på.
+
+    Två raka godkända köp, plus ett "nekad, sedan godkänd": en kund vars betalning först nekas
+    och som sedan betalar samma order. Då är ordern failed när godkännandet kommer – ett giltigt
+    WooCommerce-flöde som gör falsklarmstestet skarpt (regel 2 får inte trigga på det).
+    """
+    for _ in range(2):
         shop = Shop(run_id)
         approve, _decline = shop.payment_links(shop.buy())
         shop.visit(approve)
+
+    shop = Shop(run_id)
+    approve, decline = shop.payment_links(shop.buy())
+    shop.visit(decline)   # ordern -> failed
+    shop.visit(approve)   # samma order godkänns -> previous_status = failed
 
 
 def scenario_tamper_status(run_id: str) -> None:
