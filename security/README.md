@@ -2,7 +2,7 @@
 
 Säkerhetsarbetet runt pluginet: offensiva skript, detektioner och rapport. Det här är inte
 en del av betalfunktionen, utan verktyg för att testa och övervaka den. Pluginet självt är
-målet och datakällan (se telemetrin i [../docs/telemetry.md](../docs/telemetry.md)).
+målet och datakällan (se telemetrin i [../docs/telemetry.md](../docs/telemetry.md)). Dessa var gjorda med hjälp av AI-assistent, Claude opus 4.8.
 
 ## Innehåll
 
