@@ -1,0 +1,56 @@
+name: detections
+
+# Kör de riktiga .kql-reglerna mot fasta testdata i Azure Data Explorer-emulatorn (Kustainer),
+# exakt samma frågespråk som Sentinel. Varje regel måste larma på attackdatan och vara tyst på
+# baseline. Stänger den blinda fläcken "reglerna testas inte automatiskt".
+
+on:
+  pull_request:
+    paths:
+      - "security/detections/**"
+      - ".github/workflows/detections.yml"
+  push:
+    branches: [sakerhet]
+    paths:
+      - "security/detections/**"
+  workflow_dispatch:
+
+jobs:
+  kql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Installera beroenden
+        run: pip install requests
+
+      - name: Starta Kustainer-emulatorn
+        run: docker compose -f security/detections/kustainer/docker-compose.yml up -d
+
+      - name: Vänta tills emulatorn svarar
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf -X POST http://localhost:8080/v1/rest/mgmt \
+                 -H 'Content-Type: application/json' \
+                 -d '{"db":"NetDefaultDB","csl":".show version"}' >/dev/null; then
+              echo "Emulatorn svarar."; exit 0
+            fi
+            echo "Väntar på emulatorn ($i)..."; sleep 5
+          done
+          echo "Emulatorn startade inte i tid."; exit 1
+
+      - name: Kör regeltesterna (varje regel måste larma, baseline tyst)
+        env:
+          KDP_REQUIRE_ALL: "1"
+        run: |
+          python3 security/detections/kustainer/run_kql.py \
+            security/detections/kustainer/fixtures/run.json \
+            --log security/detections/kustainer/fixtures/events.jsonl
+
+      - name: Visa emulatorns logg om något gick fel
+        if: failure()
+        run: docker logs kdp-kustainer || true

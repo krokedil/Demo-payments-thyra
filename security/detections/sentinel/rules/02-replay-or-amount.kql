@@ -1,0 +1,20 @@
+// KDP-002-replay-or-amount  v1.1
+// Hot: Replay och beloppsmanipulation – kritiskt, för här kan pengar ha bytt ägare fel.
+// Klassificering:
+//   CWE-294  Authentication Bypass by Capture-replay (replay av en giltig, signerad länk).
+//   CWE-345  Insufficient Verification of Data Authenticity (fel belopp med giltig signatur).
+//   MITRE ATT&CK: ingen exakt teknik; applikationslogik-attack. Anges inte för att undvika
+//                 en missvisande mappning.
+//   OWASP OAT: ej tillämplig.
+// Typ: NRT (near-real-time) – ska larma direkt, hög allvarlighetsgrad.
+// Fångar två saker, båda allvarliga var för sig:
+//   1. return_amount_mismatch: giltig signatur men fel belopp (betala för lite för ordern).
+//   2. outcome_approved på en order som redan var cancelled = en gammal länk spelas upp.
+// OBS: previous_status == "failed" ingår INTE. En kund vars betalning nekades och som sedan
+//      betalar samma order igen har ordern i failed när godkännandet kommer – det är ett
+//      vanligt, giltigt WooCommerce-flöde och skulle ge falsklarm. Bara "cancelled".
+// Entitet: client, order_id.
+KDP_Payments_CL
+| where event == "return_amount_mismatch"
+    or (event == "outcome_approved" and previous_status == "cancelled")
+| project TimeGenerated, event, order_id, client, previous_status, amount, expected

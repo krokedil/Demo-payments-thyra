@@ -1,0 +1,21 @@
+# Kustainer = Azure Data Explorer-emulatorn. Kör KQL lokalt, exakt samma frågespråk som
+# Sentinel, utan moln. run_kql.py laddar in security.log och kör rules/*.kql mot den.
+#
+#   docker compose -f detections/kustainer/docker-compose.yml up -d
+#   KDP_SECURITY_LOG=../../../../logs/security.log python3 detections/kustainer/run_kql.py
+#
+# Port 8080 används här eftersom den är ledig i CI. Krockar den lokalt (t.ex. med phpMyAdmin),
+# kör i stället på en annan port och peka run_kql.py dit med KUSTO_URL:
+#   docker run -d --name kdp-kustainer -p 8081:8080 -e ACCEPT_EULA=Y \
+#     mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest
+#   KUSTO_URL=http://localhost:8081 KDP_SECURITY_LOG=../../../../logs/security.log \
+#     python3 detections/kustainer/run_kql.py
+#
+services:
+  kustainer:
+    image: mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest
+    container_name: kdp-kustainer
+    ports:
+      - "8080:8080"
+    environment:
+      - ACCEPT_EULA=Y

@@ -1,0 +1,17 @@
+// KDP-001-manipulation-signature  v1.0
+// Hot: Manipulation – någon petar på retur-signaturen för att få ett "approved" godkänt.
+// Klassificering:
+//   CWE-347  Improper Verification of Cryptographic Signature (det attacken riktar sig mot).
+//   MITRE ATT&CK: ingen exakt teknik. Det här är en applikationslogik-attack, inte ett klassiskt
+//                 intrång; T1565 (Data Manipulation) ligger löst närmast. Anges som ungefärlig.
+//   OWASP OAT: ej tillämplig.
+// Typ: Schemalagd, kör var 10:e minut över de senaste 10 minuterna.
+// Tröskel: >= 3 ogiltiga signaturer från samma klient. Ett enstaka fel kan vara en
+//          gammal länk eller en trasig förfrågan; tre på kort tid är ett försök.
+// Entitet: client (pseudonymiserad IP), order_id.
+KDP_Payments_CL
+| where TimeGenerated > ago(10m)
+| where event == "return_signature_invalid"
+| summarize Attempts = count(), Orders = make_set(order_id, 20),
+            Start = min(TimeGenerated), End = max(TimeGenerated) by client
+| where Attempts >= 3

@@ -1,0 +1,29 @@
+// KDP-006-decline-rate-anomaly  v1.1
+// Hot: Distribuerad card testing – angriparen sprider försöken över många IP:n så att varje
+//      enskild client hamnar under regel 3:s tröskel. Den här regeln tittar på butiken som helhet
+//      i stället för per client, och fångar därför det regel 3 missar (se "blinda fläckar" i
+//      README). En icke-tröskelbaserad regel: den lär sig ett normalmönster och larmar på avvikelse.
+// Klassificering:
+//   OWASP OAT-001 Carding (distribuerad variant).
+// Typ: Schemalagd, en gång i timmen.
+// KRAV: series_decompose_anomalies behöver en tidsserie över flera dygn för att lära sig ett
+//       normalmönster. Utan baseline-trafik över tid blir resultatet meningslöst. Testas därför
+//       INTE av run_kql.py/validate.py på en kort attackkörning.
+// VOLYMGOLV (v1.1): en lugn timme med bara ett par köp kan ge hög "andel nekade" på ren slump
+//       (1 av 2 = 50 %) och larma trots att inget hänt. MIN_TOTAL kräver att timmen hade en
+//       meningsfull volym innan en avvikelse räknas – minskar falska positiva på lågtrafik.
+let lookback = 14d;
+let step = 1h;
+let MIN_TOTAL = 20;   // minsta antal betalförsök/timme för att en avvikelse ska få larma
+KDP_Payments_CL
+| where TimeGenerated > ago(lookback)
+| where event in ("outcome_approved", "outcome_declined")
+| make-series Declined = countif(event == "outcome_declined"), Total = count()
+    on TimeGenerated step step
+| extend DeclineRate = series_divide(Declined, Total)
+| extend (Flags, Score, Baseline) = series_decompose_anomalies(DeclineRate, 2.5)
+| mv-expand TimeGenerated to typeof(datetime), DeclineRate to typeof(double), Total to typeof(long),
+            Flags to typeof(long), Score to typeof(double), Baseline to typeof(double)
+// Flags == 1 är en topp (fler nekade än väntat); -1 är en dal, som inte är intressant här.
+| where Flags == 1 and Total >= MIN_TOTAL
+| project TimeGenerated, DeclineRate, Total, Baseline, Score
