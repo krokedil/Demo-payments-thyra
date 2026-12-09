@@ -10,6 +10,7 @@ målet och datakällan (se telemetrin i [../docs/telemetry.md](../docs/telemetry
 |---|---|
 | `attacks/` | `run.py` kör attackscenarier mot betalflödet, `verify.py` kontrollerar att telemetrin fångade dem. |
 | `detections/` | Detektionsregler som kod (`.kql`), avsedda att köras i ett befintligt Azure Sentinel, plus lokal validering. |
+| `shipper/` | Skickar säkerhetsloggen till Log Analytics/Sentinel (`ship.py`), för att köra reglerna på riktig data. |
 
 ## attacks/run.py
 
