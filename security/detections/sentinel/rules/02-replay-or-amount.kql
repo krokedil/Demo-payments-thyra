@@ -1,6 +1,11 @@
+// KDP-002-replay-or-amount  v1.1
 // Hot: Replay och beloppsmanipulation – kritiskt, för här kan pengar ha bytt ägare fel.
-// MITRE ATT&CK: T1565.001 (Data Manipulation). Replay av en giltig, signerad länk har ingen
-//               exakt ATT&CK-teknik; mappningen är den närmaste.
+// Klassificering:
+//   CWE-294  Authentication Bypass by Capture-replay (replay av en giltig, signerad länk).
+//   CWE-345  Insufficient Verification of Data Authenticity (fel belopp med giltig signatur).
+//   MITRE ATT&CK: ingen exakt teknik; applikationslogik-attack. Anges inte för att undvika
+//                 en missvisande mappning.
+//   OWASP OAT: ej tillämplig.
 // Typ: NRT (near-real-time) – ska larma direkt, hög allvarlighetsgrad.
 // Fångar två saker, båda allvarliga var för sig:
 //   1. return_amount_mismatch: giltig signatur men fel belopp (betala för lite för ordern).

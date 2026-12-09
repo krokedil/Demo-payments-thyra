@@ -1,5 +1,10 @@
+// KDP-005-enumeration-invalid-orders  v1.0
 // Hot: Enumerering – någon gissar order-id och nycklar mot retur-endpointen.
-// MITRE ATT&CK: T1595 (Active Scanning).
+// Klassificering:
+//   CWE-639  Authorization Bypass Through User-Controlled Key (angriparen gissar order-id/nyckel;
+//            order-nyckeln är kontrollen som stoppar åtkomsten).
+//   MITRE ATT&CK: T1595 (Active Scanning) – rimlig för probning av en webb-endpoint.
+//   OWASP OAT: OAT-014 Vulnerability Scanning ligger närmast.
 // Typ: Schemalagd, kör var 10:e minut över de senaste 10 minuterna.
 // Tröskel: >= 5 ogiltiga order-returer från samma klient. En riktig kund träffar aldrig
 //          en order som inte är dess egen, så redan några få är misstänkt.

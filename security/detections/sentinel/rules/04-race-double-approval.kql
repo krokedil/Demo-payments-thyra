@@ -1,5 +1,9 @@
+// KDP-004-race-double-approval  v1.1
 // Hot: Race condition – samma order hinner godkännas flera gånger innan is_paid()-spärren tar.
-// MITRE ATT&CK: T1565.001 (Data Manipulation) som närmaste.
+// Klassificering:
+//   CWE-362  Race Condition (concurrent execution utan rätt synkronisering).
+//   CWE-367  TOCTOU – is_paid() kontrolleras och agerar på i två steg som inte är atomära.
+//   MITRE ATT&CK / OWASP OAT: ej tillämpliga; det här är en applikationslogik-brist.
 // Typ: NRT (near-real-time) – ska larma direkt.
 // Tröskel: >= 2 outcome_approved för SAMMA order_id inom 60 sekunder. En normal order
 //          godkänns exakt en gång, så två inom en minut är alltid fel.
