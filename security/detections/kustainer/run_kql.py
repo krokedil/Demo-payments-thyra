@@ -104,6 +104,28 @@ def ingest(events: list[dict]) -> None:
     kusto("mgmt", f".set-or-replace {TABLE} <|\ndatatable({header})\n[\n{body}\n]")
 
 
+def write_github_summary(run: str, n_attack: int, n_baseline: int, results: list, ok: bool) -> None:
+    """Skriver en markdown-tabell till GitHub Actions jobbsammanfattning, om den körs i CI."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    lines = [
+        "## KDP detektionsregler – testresultat",
+        "",
+        f"Körning `{run}` · attackrader: {n_attack} · baselinerader: {n_baseline}",
+        "",
+        "| Regel | Larm på attack | Tyst på baseline | Resultat |",
+        "|---|---|---|---|",
+    ]
+    for name, fired, false_positive, verdict in results:
+        attack_col = "–" if fired is None else str(fired)
+        base_col = "–" if false_positive is None else ("✓" if false_positive == 0 else f"✗ ({false_positive})")
+        lines.append(f"| `{name}` | {attack_col} | {base_col} | {verdict} |")
+    lines += ["", f"**Status: {'✅ OK' if ok else '❌ FEL'}**", ""]
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Kör rules/*.kql mot loggen i Kustainer.")
     parser.add_argument("results", nargs="?", type=Path, help="attacks/results/<run>.json (nyaste om utelämnad)")
@@ -126,12 +148,14 @@ def main(argv: list[str]) -> int:
     print(f"Run: {run}   emulator: {KUSTO_URL}   attackrader: {len(attack)}   baselinerader: {len(baseline)}")
 
     ok = True
+    results = []  # (namn, larm-på-attack, larm-på-baseline, verdikt) – matar sammanfattningen
     for kql_file in sorted(RULES_DIR.glob("*.kql")):
         query = kql_file.read_text(encoding="utf-8")
         name = kql_file.name
 
         if name in SKIP:
             print(f"  ~ {name}: avvikelseregel – kräver lång baseline, testas inte här")
+            results.append((name, None, None, "~ överhoppad (kräver baseline)"))
             continue
 
         ingest(attack)
@@ -141,14 +165,20 @@ def main(argv: list[str]) -> int:
 
         if false_positive:
             print(f"  ✗ {name}: LARMADE på baseline ({false_positive}) – falsk positiv")
+            results.append((name, fired, false_positive, "✗ falsk positiv på baseline"))
             ok = False
         elif fired:
             print(f"  ✓ {name}: larmade på attacken ({fired} rader)")
+            results.append((name, fired, false_positive, "✓ godkänd"))
         elif MUST_FIRE.get(name) or REQUIRE_ALL:
             print(f"  ✗ {name}: larmade INTE på attacken – kördes scenariot?")
+            results.append((name, fired, false_positive, "✗ larmade inte på attacken"))
             ok = False
         else:
             print(f"  ~ {name}: inget larm (kräver replay-läge resp. att race vanns)")
+            results.append((name, fired, false_positive, "~ inget larm (valfritt scenario)"))
+
+    write_github_summary(run, len(attack), len(baseline), results, ok)
 
     print("OK" if ok else "FEL: detektionerna stämmer inte")
     return 0 if ok else 1
