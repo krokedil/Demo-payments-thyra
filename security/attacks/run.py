@@ -6,7 +6,7 @@ Varje förfrågan får headern X-KDP-Run-Id: <run>-<scenario>, så att telemetri
 
 Konfiguration via miljövariabler, eller en .env bredvid skriptet (se .env.example).
 Redan satta miljövariabler vinner över .env.
-    KDP_BASE_URL          Butikens adress, t.ex. https://thyra.krokedil.ngrok.io
+    KDP_BASE_URL          Butikens adress, t.ex. https://....ngrok.io
     KDP_PRODUCT_ID        Produkt-ID att lägga i varukorgen (en enkel, köpbar produkt)
     KDP_WP_USER           WordPress-användare (bara för replay-scenariot)
     KDP_WP_APP_PASSWORD   Application password för den användaren (bara för replay)
