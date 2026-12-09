@@ -1,0 +1,72 @@
+// false-positives.kql — frågor för att jaga och mäta falska positiva.
+// Kör i Sentinel → Logs. Varje block är fristående; kör ett i taget.
+//
+// Nyckelidé: testtrafik från attacks/run.py har ett värde i kolumnen `run`, verklig trafik har
+// tomt `run`. Med `where isempty(run)` ser du vad en regel skulle larma på i SKARP drift, utan att
+// dina egna testkörningar grumlar bilden. Det är den viktigaste knappen för FP-jakt här.
+
+
+// === 1. FP-frekvens per regel ===========================================================
+// Hur ofta en regel stängs som benign/falsk positiv. Kräver att du klassificerar incidenter
+// (Classification) när du stänger dem. Hög andel Benign/False = kandidat för tuning.
+SecurityIncident
+| where Title startswith "KDP-"
+| summarize arg_max(TimeGenerated, Classification, ClassificationReason) by IncidentNumber, Title
+| summarize antal = count() by Title, Classification
+| sort by Title asc
+
+
+// === 2. Vad varje tröskelregel skulle larma på i SKARP drift (utan testtrafik) ===========
+// KDP-003 card testing – äkta klienter med många nekade ordrar. Rimliga kunder här = FP-risk.
+KDP_Payments_CL
+| where TimeGenerated > ago(30d) and isempty(run)
+| where event == "outcome_declined"
+| summarize DeclinedOrders = dcount(order_id), Orders = make_set(order_id, 20) by client
+| where DeclinedOrders >= 5
+| sort by DeclinedOrders desc
+
+// KDP-005 enumerering – äkta klienter med många ogiltiga order-returer.
+KDP_Payments_CL
+| where TimeGenerated > ago(30d) and isempty(run)
+| where event == "return_invalid_order"
+| summarize Attempts = count() by client
+| where Attempts >= 5
+| sort by Attempts desc
+
+// KDP-001 signaturmanipulation – äkta klienter med upprepade ogiltiga signaturer (ofta gamla länkar).
+KDP_Payments_CL
+| where TimeGenerated > ago(30d) and isempty(run)
+| where event == "return_signature_invalid"
+| summarize Attempts = count() by client
+| where Attempts >= 3
+| sort by Attempts desc
+
+
+// === 3. Sätt trösklar på data, inte gissning =============================================
+// Hur högt ligger en NORMAL klient? Lägg tröskeln en bit ovanför p95/max i skarp trafik.
+KDP_Payments_CL
+| where isempty(run) and event == "outcome_declined"
+| summarize decl = dcount(order_id) by client, bin(TimeGenerated, 15m)
+| summarize p50 = percentile(decl, 50), p95 = percentile(decl, 95), max = max(decl)
+
+
+// === 4. Proxy/NAT-kandidater =============================================================
+// En `client` (hashad IP) med ovanligt många OLIKA ordrar kan vara en delad proxy där många äkta
+// kunder ser ut som en – vanligaste orsaken till FP i regel 3/5. Kandidater för en undantagslista.
+KDP_Payments_CL
+| where TimeGenerated > ago(30d) and isempty(run)
+| summarize ordrar = dcount(order_id), forsta = min(TimeGenerated), senaste = max(TimeGenerated) by client
+| where ordrar >= 10
+| sort by ordrar desc
+
+
+// === 5. Volymgolvet i KDP-006 — kontroll =================================================
+// Vilka timmar hade så låg volym att en hög nekandegrad är brus (under MIN_TOTAL=20)?
+// Dessa ska INTE kunna larma efter v1.1.
+KDP_Payments_CL
+| where TimeGenerated > ago(14d)
+| where event in ("outcome_approved", "outcome_declined")
+| summarize Total = count(), Declined = countif(event == "outcome_declined") by bin(TimeGenerated, 1h)
+| extend DeclineRate = round(todouble(Declined) / Total, 2)
+| where Total < 20
+| sort by DeclineRate desc
